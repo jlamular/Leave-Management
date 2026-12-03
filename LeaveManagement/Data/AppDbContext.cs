@@ -15,50 +15,60 @@ namespace LeaveManagement.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity<Employee>()
-                .HasIndex(e => e.EmployeeNo)
+
+          modelBuilder.Entity<Employee>(e =>
+          {
+              e.HasIndex(e => e.EmployeeNo)
                 .IsUnique();
-            modelBuilder.Entity<Employee>()
-               .Property(e => e.Department)
-               .HasConversion<string>();
-            modelBuilder.Entity<LeaveType>()
-                .HasIndex(c => c.Code)
-                .IsUnique();
-            modelBuilder.Entity<LeaveRequest>()
-                .Property(l => l.Status)
+              e.Property(e => e.Department)
                 .HasConversion<string>();
-            modelBuilder.Entity<LeaveCredit>()
-                .HasIndex(lc => new { lc.EmployeeId, lc.LeaveTypeId, lc.Year })
+          });
+                
+               
+            modelBuilder.Entity<LeaveType>(e =>
+            {
+                e.HasIndex(e => e.Code)
                 .IsUnique();
-            modelBuilder.Entity<LeaveRequest>()
-                .Property(e => e.WorkingDays)
+                e.Property(e => e.DefaultCredits)
+               .HasPrecision(5, 2);
+            });
+
+
+            modelBuilder.Entity<LeaveRequest>(e =>
+            {
+                e.Property(e => e.WorkingDays)
                 .HasPrecision(5, 2);
-            modelBuilder.Entity<LeaveRequest>()
-                .HasOne(lr => lr.Employee)
+                e.Property(e => e.Status)
+                .HasConversion<string>();
+                e.HasOne(lr => lr.Employee)
                 .WithMany()
                 .HasForeignKey(lr => lr.EmployeeId)
                 .OnDelete(DeleteBehavior.Restrict);
-            modelBuilder.Entity<LeaveRequest>()
-                .HasOne(lr => lr.LeaveType)
+                e.HasOne(lr => lr.LeaveType)
                 .WithMany()
                 .HasForeignKey(lr => lr.LeaveTypeId)
                 .OnDelete(DeleteBehavior.Restrict);
-            modelBuilder.Entity<LeaveCredit>()
-                .Property(e => e.TotalDays)
+            });
+
+
+
+
+            modelBuilder.Entity<LeaveCredit>(e =>
+            {
+                e.HasIndex(e => new { e.EmployeeId, e.LeaveTypeId, e.Year })
+                .IsUnique();
+                e.Property(e => e.TotalDays)
                 .HasPrecision(5, 2);
-            modelBuilder.Entity<LeaveCredit>()
-                .HasOne(lc => lc.Employee)
+                e.HasOne(lc => lc.Employee)
                 .WithMany()
                 .HasForeignKey(lc => lc.EmployeeId)
                 .OnDelete(DeleteBehavior.Cascade);
-            modelBuilder.Entity<LeaveCredit>()
-                .HasOne(lc => lc.LeaveType)
-                .WithMany()
-                .HasForeignKey(lc => lc.LeaveTypeId)
-                .OnDelete(DeleteBehavior.Restrict);
-            modelBuilder.Entity<LeaveType>()
-                .Property(e => e.DefaultCredits)
-                .HasPrecision(5, 2);
+                e.HasOne(lc => lc.LeaveType)
+               .WithMany()
+               .HasForeignKey(lc => lc.LeaveTypeId)
+               .OnDelete(DeleteBehavior.Restrict);
+            });     
+           
         }
     }
 }

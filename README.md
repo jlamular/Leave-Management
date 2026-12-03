@@ -1,27 +1,28 @@
 # Leave Management System
 
-A web application for managing employee leave requests, approvals, and leave balances.
+A RESTful Web API for managing employee leave requests, approvals, and leave balances.
 
 ## Features
 
-- Employees can submit leave requests
-- Managers/admins can approve or reject requests
+- Submit leave requests
+- Approve or reject requests
 - Track leave balances per employee
 - Leave history and status tracking
+- Interactive API documentation via Swagger
 
 ## Tech Stack
 
-- C# / .NET
-- ASP.NET Core MVC
-- Entity Framework Core
+- C# / .NET 9 (ASP.NET Core Web API)
+- Entity Framework Core 9
 - SQL Server
+- Swagger (Swashbuckle)
 
 ## Getting Started
 
 ### Prerequisites
 
-- .NET SDK (version used in your project)
-- SQL Server (or LocalDB)
+- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- SQL Server (Express)
 - Visual Studio 2022 or VS Code
 
 ### Installation

@@ -2,6 +2,12 @@
 
 namespace LeaveManagement.Model
 {
+    public enum LeaveStatusEnum
+    {
+        Pending,
+        Approved,
+        Rejected
+    }
     public class LeaveRequest
     {
         [Key]

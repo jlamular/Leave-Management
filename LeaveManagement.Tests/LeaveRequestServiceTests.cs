@@ -2,6 +2,7 @@
 using LeaveManagement.Model;
 using LeaveManagement.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace LeaveManagement.Tests
 {
@@ -11,8 +12,9 @@ namespace LeaveManagement.Tests
         private static (AppDbContext ctx, LeaveRequestService service) Setup(decimal totalCredits = 5m)
         {
             var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
             var ctx = new TestAppDbContext(options);   // dati: new AppDbContext(options)
 
             ctx.Employees.Add(new Employee { EmployeeId = 1, EmployeeNo = "E001", FullName = "Test User", Department = DepartmentsEnum.IT });
@@ -82,6 +84,66 @@ namespace LeaveManagement.Tests
             // Isa pang 3 days (ibang linggo, walang overlap) dapat bumagsak
             await Assert.ThrowsAsync<LeaveRuleException>(() =>
                 service.SubmitAsync(1, 1, new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 16)));
+        }
+        [Fact]
+        public async Task Approve_Pending_BecomesApproved()
+        {
+            var (ctx, service) = Setup();
+            var req = await service.SubmitAsync(1, 1, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 9));
+
+            var approved = await service.ApproveAsync(req.LeaveRequestId, "ok");
+
+            Assert.Equal(LeaveStatusEnum.Approved, approved.Status);
+            var bal = await new LeaveBalanceService(ctx).GetBalanceAsync(1, 1, 2026);
+            Assert.Equal(3m, bal.Approved);
+            Assert.Equal(0m, bal.Pending);
+            Assert.Equal(2m, bal.Available);
+        }
+
+        [Fact]
+        public async Task Approve_AlreadyApproved_ThrowsConflict()
+        {
+            var (_, service) = Setup();
+            var req = await service.SubmitAsync(1, 1, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 9));
+            await service.ApproveAsync(req.LeaveRequestId, null);
+
+            await Assert.ThrowsAsync<LeaveConflictException>(() => service.ApproveAsync(req.LeaveRequestId, null));
+        }
+
+        [Fact]
+        public async Task Approve_WhenCreditsNoLongerEnough_ThrowsConflict()
+        {
+            var (ctx, service) = Setup(totalCredits: 5m);
+            var req = await service.SubmitAsync(1, 1, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 9));
+
+            // Binawasan ang total pagkatapos mag-submit (3 pending, 2 na lang ang total)
+            var credit = ctx.LeaveCredits.First();
+            credit.TotalDays = 2m;
+            ctx.SaveChanges();
+
+            await Assert.ThrowsAsync<LeaveConflictException>(() => service.ApproveAsync(req.LeaveRequestId, null));
+        }
+
+        [Fact]
+        public async Task Reject_WithoutRemark_Throws()
+        {
+            var (_, service) = Setup();
+            var req = await service.SubmitAsync(1, 1, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 9));
+
+            await Assert.ThrowsAsync<LeaveRuleException>(() => service.RejectAsync(req.LeaveRequestId, "  "));
+        }
+
+        [Fact]
+        public async Task Reject_ReleasesReservedCredits()
+        {
+            var (ctx, service) = Setup(totalCredits: 5m);
+            var req = await service.SubmitAsync(1, 1, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 9));
+
+            await service.RejectAsync(req.LeaveRequestId, "Not enough staff");
+
+            var bal = await new LeaveBalanceService(ctx).GetBalanceAsync(1, 1, 2026);
+            Assert.Equal(0m, bal.Pending);
+            Assert.Equal(5m, bal.Available);
         }
     }
 }

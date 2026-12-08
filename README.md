@@ -28,3 +28,48 @@ A RESTful Web API for managing employee leave requests, approvals, and leave bal
 ### Installation
 
 1. Clone the repository
+
+
+
+## Typical flow
+
+### One-time setup (HR Admin) — order matters
+1. **Sync employees** — `PUT /api/v1/employees/{employeeNo}`
+2. **Create leave types** — `PUT /api/v1/leave-types/{code}` (e.g. `VL`, `SL`)
+3. **Set yearly credits per employee and type** —
+   `PUT /api/v1/employees/{employeeNo}/leave-credits/{leaveTypeCode}/{year}`
+
+Credits must exist before a request can be filed. With no credit row, the total is 0
+and the submit is rejected as insufficient.
+
+### Request cycle (repeats for every leave)
+1. **Check balance** — `GET /api/v1/employees/{employeeNo}/leave-balances?year=`
+2. **Submit** — `POST /api/v1/leave-requests` → status `Pending` (days are reserved)
+3. **Decide** — `POST /api/v1/leave-requests/{id}/approve` or `/reject` (reject needs a remark)
+4. **Check again** — approved days are deducted permanently; rejected days are released
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: Submit (rules pass)
+    Pending --> Approved: Approve (credits re-checked)
+    Pending --> Rejected: Reject (remark required)
+    Approved --> [*]
+    Rejected --> [*]
+```
+
+```mermaid
+flowchart LR
+    A[Sync employee] --> B[Create leave type]
+    B --> C[Set yearly credits]
+    C --> D[Submit request]
+    D -->|400 rule broken| D
+    D --> E{Pending}
+    E -->|Approve| F[Approved: credits deducted]
+    E -->|Reject + remark| G[Rejected: credits released]
+    F --> H[Check balance]
+    G --> H
+    H --> D
+```
+
+### Credit formula
+`available = total - approved - pending`
